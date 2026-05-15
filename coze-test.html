@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>表情包生成器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #ff6b6b 0%, #feca57 50%, #48dbfb 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 25px 70px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b6b 0%, #feca57 100%);
+            color: white;
+            padding: 40px 30px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header::before {
+            content: '😄';
+            font-size: 40px;
+            position: absolute;
+            top: 10px;
+            left: 20px;
+        }
+
+        .header::after {
+            content: '🎉';
+            font-size: 40px;
+            position: absolute;
+            top: 10px;
+            right: 20px;
+        }
+
+        .header h1 {
+            font-size: 36px;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            opacity: 0.95;
+            font-size: 16px;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 14px;
+        }
+
+        .input-group input,
+        .input-group textarea {
+            width: 100%;
+            padding: 14px 18px;
+            border: 2px solid #e8e8e8;
+            border-radius: 12px;
+            font-size: 15px;
+            transition: all 0.3s;
+            font-family: inherit;
+            background: #fafafa;
+        }
+
+        .input-group input:focus,
+        .input-group textarea:focus {
+            outline: none;
+            border-color: #ff6b6b;
+            background: white;
+            box-shadow: 0 0 0 4px rgba(255,107,107,0.1);
+        }
+
+        .input-group textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #ff6b6b 0%, #feca57 100%);
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(255,107,107,0.4);
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(255,107,107,0.5);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(-1px);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .response-area {
+            margin-top: 30px;
+            border: 2px solid #e8e8e8;
+            border-radius: 16px;
+            overflow: hidden;
+            background: white;
+        }
+
+        .response-header {
+            background: linear-gradient(90deg, #f8f9fa 0%, #fff3e0 100%);
+            padding: 18px 20px;
+            border-bottom: 2px solid #e8e8e8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .response-header h3 {
+            font-size: 16px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .response-header h3::before {
+            content: '✨';
+        }
+
+        .status {
+            font-size: 12px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+
+        .status.idle {
+            background: #f0f0f0;
+            color: #666;
+        }
+
+        .status.streaming {
+            background: #fff3e0;
+            color: #e65100;
+        }
+
+        .status.complete {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .response-body {
+            padding: 24px;
+            min-height: 250px;
+            max-height: 500px;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #fff 0%, #fafafa 100%);
+            line-height: 1.8;
+            color: #333;
+        }
+
+        .response-body:empty::before {
+            content: '等待生成表情包...';
+            color: #999;
+            font-style: italic;
+            display: block;
+            text-align: center;
+            padding: 50px 0;
+        }
+
+        .response-body img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 12px;
+            margin: 10px 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            transition: transform 0.3s;
+            cursor: pointer;
+        }
+
+        .response-body img:hover {
+            transform: scale(1.02);
+        }
+
+        .response-body .image-container {
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .response-body .image-container .image-label {
+            font-size: 13px;
+            color: #888;
+            margin-top: 8px;
+            display: block;
+        }
+
+        .response-body .text-content {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-size: 15px;
+        }
+
+        .loading-dots {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            padding: 40px 0;
+        }
+
+        .loading-dots span {
+            width: 12px;
+            height: 12px;
+            background: linear-gradient(135deg, #ff6b6b 0%, #feca57 100%);
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+        .loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.5; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 14px;
+            display: none;
+            border-left: 4px solid #c62828;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #fff3e0 0%, #fff8e1 100%);
+            border-left: 4px solid #ff9800;
+            padding: 18px;
+            margin-bottom: 20px;
+            border-radius: 0 10px 10px 0;
+        }
+
+        .info-box p {
+            font-size: 14px;
+            color: #e65100;
+            line-height: 1.6;
+        }
+
+        .token-input {
+            font-family: 'Courier New', monospace;
+            font-size: 13px !important;
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .image-grid .image-item {
+            background: white;
+            border-radius: 12px;
+            padding: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .image-grid .image-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        }
+
+        .image-grid .image-item img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+        }
+
+        .generate-hint {
+            background: #e3f2fd;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 13px;
+            color: #1976d2;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .generate-hint::before {
+            content: '💡';
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎨 表情包生成器</h1>
+            <p>输入描述，AI 帮你生成有趣的表情包！</p>
+        </div>
+
+        <div class="content">
+            <div class="info-box">
+                <p>📝 输入你想要生成的表情包描述，例如："一只可爱的猫咪在笑"、"搞笑的熊猫表情"</p>
+            </div>
+
+            <div class="input-group">
+                <label for="token">🔑 Authorization Token</label>
+                <input
+                    type="password"
+                    id="token"
+                    class="token-input"
+                    placeholder="请输入您的 Bearer Token"
+                    value="pat_2xrs4sMA04GijMn6x5pKYUuKg3VwrQnbxcDKItESLHNVsjudmn7Qzx3eLd15KMk0"
+                >
+            </div>
+
+            <div class="input-group">
+                <label for="message">🖼️ 表情包描述</label>
+                <textarea
+                    id="message"
+                    placeholder="请描述你想要生成的表情包...
+
+例如：
+- 一只可爱的柴犬在做鬼脸
+- 卡通风格的搞笑表情
+- 熊猫头表情包配文字"
+                >一只可爱的猫咪在笑</textarea>
+            </div>
+
+            <button class="btn" id="sendBtn" onclick="sendRequest()">
+                🚀 生成表情包
+            </button>
+
+            <div class="generate-hint">
+                提示：使用 Ctrl+Enter 快捷键快速发送
+            </div>
+
+            <div class="error-message" id="errorMsg"></div>
+
+            <div class="response-area">
+                <div class="response-header">
+                    <h3>生成结果</h3>
+                    <span class="status idle" id="status">等待中</span>
+                </div>
+                <div class="response-body" id="response"></div>
+            </div>
+        </div> 
+    </div>
+
+    <script src="coze-api.js"></script>
+    <script>
+        const sendBtn = document.getElementById('sendBtn');
+        const tokenInput = document.getElementById('token');
+        const messageInput = document.getElementById('message');
+        const responseDiv = document.getElementById('response');
+        const statusSpan = document.getElementById('status');
+        const errorMsg = document.getElementById('errorMsg');
+
+        function setStatus(status, text) {
+            statusSpan.className = 'status ' + status;
+            statusSpan.textContent = text;
+        }
+
+        function showError(message) {
+            errorMsg.textContent = message;
+            errorMsg.classList.add('show');
+            setTimeout(() => {
+                errorMsg.classList.remove('show');
+            }, 5000);
+        }
+
+        function extractImageUrls(text) {
+            const patterns = [
+                /https?:\/\/[^\s"'<>]+(?:\.jpg|\.jpeg|\.png|\.gif|\.webp|\.svg|\.bmp|\.ico)/gi,
+                /https?:\/\/s\.coze\.cn\/[^\s"'<>]+/gi,
+                /https?:\/\/[^\s"'<>]+\.(?:coze|cdn|img|image|pic|photo|picture)\.[^\s"'<>]+/gi,
+                /https?:\/\/[^\s"'<>]+\/(?:image|img|photo|picture)\/[^\s"'<>]+/gi
+            ];
+            
+            const urls = new Set();
+            
+            for (const pattern of patterns) {
+                const matches = text.match(pattern);
+                if (matches) {
+                    matches.forEach(url => {
+                        urls.add(url.replace(/[!"'<>()\[\]{}]/g, ''));
+                    });
+                }
+            }
+            
+            return Array.from(urls);
+        }
+
+        function renderContent(text) {
+            if (!text) return '';
+
+            const imageUrls = extractImageUrls(text);
+            
+            if (imageUrls.length === 0) {
+                return `<div class="text-content">${escapeHtml(text)}</div>`;
+            }
+
+            let result = '';
+            let remainingText = text;
+
+            for (const url of imageUrls) {
+                const index = remainingText.indexOf(url);
+                if (index > 0) {
+                    result += `<div class="text-content">${escapeHtml(remainingText.substring(0, index))}</div>`;
+                }
+                result += `
+                    <div class="image-container">
+                        <img src="${url}" alt="生成的表情包" loading="lazy">
+                        <span class="image-label">点击图片可放大查看</span>
+                    </div>
+                `;
+                remainingText = remainingText.substring(index + url.length);
+            }
+
+            if (remainingText.trim()) {
+                result += `<div class="text-content">${escapeHtml(remainingText)}</div>`;
+            }
+
+            return result;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function sendRequest() {
+            const token = tokenInput.value.trim();
+            const message = messageInput.value.trim();
+
+            if (!token) {
+                showError('请输入 Token');
+                return;
+            }
+
+            if (!message) {
+                showError('请输入表情包描述');
+                return;
+            }
+
+            responseDiv.innerHTML = '';
+            errorMsg.classList.remove('show');
+            sendBtn.disabled = true;
+            sendBtn.innerHTML = '<span class="loading-dots"><span></span><span></span><span></span></span>';
+            setStatus('streaming', '生成中...');
+
+            let responseText = '';
+            let hasReceivedData = false;
+
+            try {
+                await CozeAPI.sendMessage(message, token, {
+                    onMessage: (content, rawData) => {
+                        if (!hasReceivedData) {
+                            responseDiv.innerHTML = '';
+                            hasReceivedData = true;
+                        }
+
+                        if (content) {
+                            responseText += content;
+                            responseDiv.innerHTML = renderContent(responseText);
+                            responseDiv.scrollTop = responseDiv.scrollHeight;
+                        }
+
+                        console.log('Received raw data:', rawData);
+                    },
+                    onStatusChange: (eventType) => {
+                        const statusMap = {
+                            'conversation.chat.created': '会话已创建',
+                            'conversation.chat.in_progress': '处理中...',
+                            'conversation.message.delta': '生成中...',
+                            'conversation.message.completed': '生成完成'
+                        };
+                        if (statusMap[eventType]) {
+                            console.log('Status:', statusMap[eventType]);
+                        }
+                    },
+                    onComplete: () => {
+                        setStatus('complete', '已完成');
+                        sendBtn.disabled = false;
+                        sendBtn.innerHTML = '🚀 生成表情包';
+
+                        if (!hasReceivedData) {
+                            responseDiv.innerHTML = '<div style="text-align:center;color:#999;padding:50px;">未生成任何内容</div>';
+                        }
+                    },
+                    onError: (error) => {
+                        setStatus('error', '错误');
+                        sendBtn.disabled = false;
+                        sendBtn.innerHTML = '🚀 生成表情包';
+                        showError('生成失败: ' + error.message);
+                        console.error('Error:', error);
+                    }
+                });
+            } catch (error) {
+                setStatus('error', '错误');
+                sendBtn.disabled = false;
+                sendBtn.innerHTML = '🚀 生成表情包';
+                showError('生成异常: ' + error.message);
+                console.error('Exception:', error);
+            }
+        }
+
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'Enter') {
+                sendRequest();
+            }
+        });
+    </script>
+</body>
+</html>
